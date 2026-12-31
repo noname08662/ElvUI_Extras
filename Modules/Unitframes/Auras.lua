@@ -6,7 +6,7 @@ local LSM = E.Libs.LSM
 
 local modName = mod:GetName()
 
-local _G, unpack, pairs, ipairs, select = _G, unpack, pairs, ipairs, select
+local _G, unpack, pairs, ipairs = _G, unpack, pairs, ipairs
 local tonumber, tostring, type = tonumber, tostring, type
 local match, lower, upper, format, gsub, find, split = string.match, string.lower, string.upper, string.format, string.gsub, string.find, string.split
 local floor, ceil, min, max = math.floor, math.ceil, math.min, math.max
