@@ -1678,6 +1678,31 @@ core.blizzard = { type = "group", name = "Blizzard", args = {} }
 core.nameplates = { type = "group", name = L["Nameplates"], disabled = function() return not E.private.nameplates.enable end, args = {} }
 core.unitframes = { type = "group", name = L["Unitframes"], disabled = function() return not E.private.unitframe.enable end, args = {} }
 
+do -- the title on top, a label with big centered text
+	local AceGUI = E.Libs.AceGUI
+	local font = CreateFont("ElvUI_ExtrasTitleFont")
+
+	AceGUI:RegisterWidgetType("Extras_Title", function()
+		local widget = AceGUI.WidgetRegistry.Label()
+		widget.type = "Extras_Title"
+
+		local OnAcquire, SetFontObject = widget.OnAcquire, widget.SetFontObject
+		widget.OnAcquire = function(self)
+			font:SetFont(E.media.normFont, 40)
+			font:SetShadowColor(0, 0, 0, 1)
+			font:SetShadowOffset(1, -1)
+
+			OnAcquire(self)
+			self:SetJustifyH("CENTER")
+		end
+		widget.SetFontObject = function(self)
+			SetFontObject(self, font)
+		end
+
+		return widget
+	end, 1)
+end
+
 function core:GetOptions()
 	local iconsBrowser, selectedButton
 	local ICONS_PER_PAGE, currentPage = 100, 1
@@ -1919,11 +1944,25 @@ function core:GetOptions()
 		tinsert(UISpecialFrames, "iconsBrowser")
 	end
 
+	local title = GetAddOnMetadata("ElvUI_Extras", "Title")
+
 	E.Options.args.Extras = {
 		type = "group",
 		childGroups = "tab",
-		name = core.pluginColor.."Extras",
+		name = title,
 		args = {
+			title = {
+				order = 1,
+				type = "description",
+				name = title,
+				width = "full",
+				dialogControl = "Extras_Title",
+			},
+			version = {
+				order = 2,
+				type = "header",
+				name = format("%s %s", L["Version"], GetAddOnMetadata("ElvUI_Extras", "Version")),
+			},
 			general = core.general,
 			blizzard = core.blizzard,
 			nameplates = core.nameplates,
@@ -1935,7 +1974,7 @@ function core:GetOptions()
 					colors = {
 						order = 1,
 						type = "group",
-						name = L["Version: "]..GetAddOnMetadata("ElvUI_Extras", "Version").. " (ElvUI 7)",
+						name = L["General"],
 						guiInline = true,
 						get = function(info) return colorConvert(E.db.Extras[info[#info]]) end,
 						set = function(info, r, g, b)
@@ -2078,10 +2117,10 @@ function core:GetOptions()
 			},
 		}
 	}
-	E.Options.args.Extras.args.general.order = 1
-	E.Options.args.Extras.args.blizzard.order = 2
-	E.Options.args.Extras.args.nameplates.order = 3
-	E.Options.args.Extras.args.unitframes.order = 4
+	E.Options.args.Extras.args.general.order = 3
+	E.Options.args.Extras.args.blizzard.order = 4
+	E.Options.args.Extras.args.nameplates.order = 5
+	E.Options.args.Extras.args.unitframes.order = 6
 	E.Options.args.Extras.args.plugin.order = 99
 end
 
