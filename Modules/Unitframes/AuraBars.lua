@@ -338,7 +338,121 @@ function mod:UpdatePostUpdateAuraBars(db)
 end
 
 
+-- newer versions of ElvUI v7 use the aura bars of retail: the element holds the bars, each bar is the statusbar itself
+local function getBarsDB(auraBars)
+	local db = not core.reload and E.db.Extras.unitframes[modName].units[auraBars:GetParent().unitframeType]
+
+	return db and db.enabled and db
+end
+
+local function movesIcon(db)
+	return db.bounce or db.iconXoffset ~= 0
+end
+
+function mod:AuraBars_UpdateBar(bar)
+	local db = getBarsDB(bar:GetParent())
+
+	if not db then
+		if bar.extrasStyled then
+			bar.timeText:ClearAllPoints()
+			bar.timeText:Point("RIGHT", bar, "RIGHT", -2, 0)
+			bar.timeText:Show()
+
+			bar.nameText:ClearAllPoints()
+			bar.nameText:Point("LEFT", bar, "LEFT", 2, 0)
+			bar.nameText:Point("RIGHT", bar.timeText, "LEFT", -4, 0)
+			bar.nameText:Show()
+
+			bar.extrasStyled = nil
+		end
+
+		return
+	end
+
+	bar.extrasStyled = true
+
+	bar.timeText:ClearAllPoints()
+	bar.timeText:Point(db.spelltimePoint, bar, db.spelltimeRelativeTo, db.spelltimeXOffset, db.spelltimeYOffset)
+
+	if db.spelltimeHide then
+		bar.timeText:Hide()
+	else
+		bar.timeText:Show()
+	end
+
+	if db.spellnameHide then
+		bar.nameText:Hide()
+	else
+		bar.nameText:ClearAllPoints()
+		bar.nameText:Point(db.spellnamePoint, bar, db.spellnameRelativeTo, db.spellnameXOffset, db.spellnameYOffset)
+		if not db.spelltimeHide then
+			bar.nameText:Point("RIGHT", bar.timeText, "LEFT")
+		elseif not find(db.spellnameRelativeTo, "RIGHT") then
+			bar.nameText:Point("RIGHT", bar, "RIGHT")
+		end
+		bar.nameText:Show()
+	end
+end
+
+function mod:Configure_AuraBars(frame)
+	local auraBars = frame.AuraBars
+	local db = auraBars and auraBars.border and getBarsDB(auraBars)
+
+	if db and movesIcon(db) then
+		auraBars.xOffset = auraBars.border -- the icon is outside, use its space for the bar
+	end
+end
+
+function mod:PostUpdate_AuraBars() -- the bars are sorted at this point
+	local db = getBarsDB(self)
+	if not db then return end
+
+	local size = db.iconSize - (self.border * 2)
+
+	for i = 1, self.visibleAuras do
+		local bar = self[i]
+		bar.icon:SetSize(size, size)
+
+		if movesIcon(db) then
+			positionBars(db, bar, bar.icon, i)
+
+			local onRight = db.bounce and (i % 2 == 0) == not db.bounceFlipStartPos
+			local inset = -(size + db.iconXoffset)
+			bar:SetHitRectInsets(onRight and 0 or inset, onRight and inset or 0, 0, 0) -- the icon shows the tooltip too
+		end
+	end
+end
+
+function mod:UpdateAuraBars(db)
+	if not self:IsHooked(UF, "AuraBars_UpdateBar") then
+		self:SecureHook(UF, "AuraBars_UpdateBar", self.AuraBars_UpdateBar)
+		self:SecureHook(UF, "Configure_AuraBars", self.Configure_AuraBars)
+	end
+
+	for _, frame in ipairs(core:AggregateUnitFrames()) do
+		local auraBars = frame.AuraBars
+		if auraBars and db.units[frame.unitframeType] then
+			if not self:IsHooked(auraBars, "PostUpdate") then
+				self:SecureHook(auraBars, "PostUpdate", self.PostUpdate_AuraBars)
+			end
+
+			UF:Configure_AuraBars(frame)
+
+			if frame:IsElementEnabled("AuraBars") then
+				auraBars:ForceUpdate()
+			end
+		end
+	end
+end
+
+
 function mod:Toggle(db)
+	if UF.AuraBars_UpdateBar then
+		self:UpdateAuraBars(db)
+
+		return
+	end
+
 	local enable
 	if not core.reload then
 		for _, enabled in pairs(db.units) do

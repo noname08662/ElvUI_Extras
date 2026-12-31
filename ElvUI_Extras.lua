@@ -729,6 +729,14 @@ if isAwesome then
 			end
 		or function() end
 
+	local function scalePlate(frame, scale)
+		if NP.ScalePlate then -- newer versions of ElvUI v7
+			NP:ScalePlate(frame, scale * (frame.ActionScale or 1))
+		else
+			NP:SetFrameScale(frame, scale)
+		end
+	end
+
 	function core:SetTargetFrame(_, frame)
 		local parent = frame:GetParent()
 		local unit = parent.unit
@@ -739,7 +747,7 @@ if isAwesome then
 			if not frame.isTarget then
 				frame.isTarget = true
 				if NP.db.useTargetScale then
-					NP:SetFrameScale(frame, (frame.ThreatScale or 1) * NP.db.targetScale)
+					scalePlate(frame, (frame.ThreatScale or 1) * NP.db.targetScale)
 				end
 				if not healthEnabled[frame.UnitType] and NP.db.alwaysShowTargetHealth then
 					frame.Health.r, frame.Health.g, frame.Health.b = nil, nil, nil
@@ -760,7 +768,7 @@ if isAwesome then
 			if frame.isTarget then
 				frame.isTarget = nil
 				if NP.db.useTargetScale then
-					NP:SetFrameScale(frame, (frame.ThreatScale or 1))
+					scalePlate(frame, (frame.ThreatScale or 1))
 				end
 				if not healthEnabled[frame.UnitType] then
 					NP:UpdateAllFrame(frame, nil, true)
