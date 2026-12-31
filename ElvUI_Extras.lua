@@ -729,6 +729,14 @@ if isAwesome then
 			end
 		or function() end
 
+	local function scalePlate(frame, scale)
+		if NP.ScalePlate then -- newer versions of ElvUI v7
+			NP:ScalePlate(frame, scale * (frame.ActionScale or 1))
+		else
+			NP:SetFrameScale(frame, scale)
+		end
+	end
+
 	function core:SetTargetFrame(_, frame)
 		local parent = frame:GetParent()
 		local unit = parent.unit
@@ -739,7 +747,7 @@ if isAwesome then
 			if not frame.isTarget then
 				frame.isTarget = true
 				if NP.db.useTargetScale then
-					NP:SetFrameScale(frame, (frame.ThreatScale or 1) * NP.db.targetScale)
+					scalePlate(frame, (frame.ThreatScale or 1) * NP.db.targetScale)
 				end
 				if not healthEnabled[frame.UnitType] and NP.db.alwaysShowTargetHealth then
 					frame.Health.r, frame.Health.g, frame.Health.b = nil, nil, nil
@@ -760,7 +768,7 @@ if isAwesome then
 			if frame.isTarget then
 				frame.isTarget = nil
 				if NP.db.useTargetScale then
-					NP:SetFrameScale(frame, (frame.ThreatScale or 1))
+					scalePlate(frame, (frame.ThreatScale or 1))
 				end
 				if not healthEnabled[frame.UnitType] then
 					NP:UpdateAllFrame(frame, nil, true)
@@ -985,6 +993,41 @@ function core:AggregateUnitFrames()
 		tinsert(units, frame)
 	end
 	return units
+end
+
+-- ElvUI gives the frames their new settings after the modules were toggled
+-- until then they have the ones of the previous profile, and AceDB removes the defaults of these
+function core:UpdateFrameSettings()
+	local units = UF.db and UF.db.units
+	if not units then return end
+
+	for _, frame in ipairs(self:AggregateUnitFrames()) do
+		local frameType = frame.unitframeType
+		if frameType and frame.db then
+			local db = units[frameType]
+			if not db then
+				local group = match(frameType, "^(%a+)pet$") or match(frameType, "^(%a+)target$")
+				db = group and units[group]
+				if db and group ~= "party" then
+					db = db.targetsGroup
+				end
+			end
+
+			if db then
+				frame.db = db
+
+				for element, auraType in pairs({Auras = "auras", Buffs = "buffs", Debuffs = "debuffs"}) do
+					local auras = frame[element]
+					if auras and auras.db and db[auraType] then
+						auras.db = db[auraType]
+						for _, button in ipairs(auras) do
+							button.db = auras.db
+						end
+					end
+				end
+			end
+		end
+	end
 end
 
 function core:GetUnitDropdownOptions(db)
@@ -2204,6 +2247,9 @@ function core:Initialize()
 	self:SecureHook(E, "SetMoversClampedToScreen", function(_, toggle)
 		self.reload = not toggle
 		E.globalShadow = nil
+		if self.reload then
+			self:UpdateFrameSettings()
+		end
 		for _, module in pairs(self.modules) do
 			module()
 		end

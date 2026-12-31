@@ -99,7 +99,8 @@ local function cachePositions(db)
 			}
 
 			local cache = iconPositions[unitType][auraType]
-			local spacing, perRow = data.spacing, data.perrow
+			local spacing, perRow = data.spacing, data.numAuras or data.perrow -- ElvUI v7 uses the names of retail
+			local maxAuras = perRow * (data.numRows or data.numrows)
 			local offsetX = cache.width + spacing
 			local offsetY = cache.height + spacing
 
@@ -128,7 +129,7 @@ local function cachePositions(db)
 				local growthX = (data.growthX == "LEFT" and -1) or 1
 				local growthY = (data.growthY == "DOWN" and -1) or 1
 
-				for numElements = 1, perRow * data.numrows do
+				for numElements = 1, maxAuras do
 					cache.positions[numElements] = {}
 					twipe(rowCenterOffsets)
 
@@ -176,7 +177,7 @@ local function cachePositions(db)
 				local anchorV = ((data.growthY == "DOWN" and "TOP") or "BOTTOM") or ""
 				local anchor = anchorV .. E.InversePoints[data.growthX]
 
-				for numElements = 1, perRow * data.numrows do
+				for numElements = 1, maxAuras do
 					cache.positions[numElements] = {}
 					for i = 1, numElements do
 						local col = (i - 1) % perRow
@@ -195,9 +196,10 @@ local function cachePositions(db)
 					cache.sizes[numElements] = { width, height }
 				end
 			end
-			if db.SortMethods.enabled and data.filters then
+			local priority = data.priority or (data.filters and data.filters.priority)
+			if db.SortMethods.enabled and priority then
 				cache.filterPriority = {}
-				for _, filter in ipairs({split(",", data.filters.priority)}) do
+				for _, filter in ipairs({split(",", priority)}) do
 					tinsert(cache.filterPriority, filter)
 				end
 				cache.sortDirection = db.SortMethods.types[unitType][auraType].sortDirection
@@ -940,14 +942,17 @@ function mod:Configure_Auras(frame, auraType)
 		point = (db.growthY == "DOWN" and "TOP" or "BOTTOM")..E.InversePoints[db.growthX]
 	end
 
-	auras:Width(db.perrow * db.size + ((db.perrow - 1) * db.spacing))
-	auras:Height(db.numrows * db.size + ((db.numrows - 1) * db.spacing))
+	local perRow, numRows = db.numAuras or db.perrow, db.numRows or db.numrows
+
+	auras.db = db
+	auras:Width(perRow * db.size + ((perRow - 1) * db.spacing))
+	auras:Height(numRows * db.size + ((numRows - 1) * db.spacing))
 	auras:ClearAllPoints()
 	auras:Point(point, db.attachTo == "BUFFS" and frame.Buffs or frame.Health, db.anchorPoint, db.xOffset, db.yOffset)
 end
 
 function mod:Update_AurasPosition(frame)
-    local numElements = frame.type == 'debuffs' and frame.visibleDebuffs or frame.visibleBuffs
+    local numElements = frame.visibleAuras or (frame.type == 'debuffs' and frame.visibleDebuffs or frame.visibleBuffs)
 
 	if numElements and numElements > 0 then
 		local data = iconPositions[frame:GetParent().UnitType][frame.type]
@@ -1197,11 +1202,12 @@ function mod:SetAura(mod_db, _, frame, _, _, _, isDebuff, visible)
 			local parentType = parent.type
 			local np_db = NP.db.units[unitType][parentType]
 			if np_db then
+				local filters = np_db.filters or np_db
 				local duration = button.duration
 				local noDuration = (not duration or duration == 0)
 				local allowDuration = noDuration
-										or (duration and (duration > 0) and np_db.filters.maxDuration == 0 or duration <= np_db.filters.maxDuration)
-											and (np_db.filters.minDuration == 0 or duration >= np_db.filters.minDuration)
+										or (duration and (duration > 0) and filters.maxDuration == 0 or duration <= filters.maxDuration)
+											and (filters.minDuration == 0 or duration >= filters.minDuration)
 				for _, data in ipairs(filterList[attackType][isDebuff or false]) do
 					if NP:CheckFilter(name, spellID, button.isPlayer, allowDuration, noDuration, data.filterName) then
 						if data.border or data.shadow then

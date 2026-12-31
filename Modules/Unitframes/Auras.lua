@@ -6,7 +6,7 @@ local LSM = E.Libs.LSM
 
 local modName = mod:GetName()
 
-local _G, unpack, pairs, ipairs, select = _G, unpack, pairs, ipairs, select
+local _G, unpack, pairs, ipairs = _G, unpack, pairs, ipairs
 local tonumber, tostring, type = tonumber, tostring, type
 local match, lower, upper, format, gsub, find, split = string.match, string.lower, string.upper, string.format, string.gsub, string.find, string.split
 local floor, ceil, min, max = math.floor, math.ceil, math.min, math.max
@@ -1038,21 +1038,28 @@ function mod:UpdateAuras(db)
 end
 
 function mod:UpdateClickCancel(db)
-	local function RMBCancelBuff(self, button)
+	local buffs = _G['ElvUF_PlayerBuffs']
+	self.clickCancel = not core.reload and db.ClickCancel.enabled
+
+	-- the scripts are set once and check the setting by themselves
+	-- running PostCreateIcon again would build the icon a second time, and fails while the frames still have the db of the previous profile
+	local function RMBCancelBuff(_, button)
+		if button.clickCancelHooked then return end
+
 		button:HookScript('OnClick', function(self, button)
-			if button == 'RightButton' then CancelUnitBuff("player", self:GetID()) end
+			if mod.clickCancel and button == 'RightButton' then CancelUnitBuff("player", self:GetID()) end
 		end)
+		button.clickCancelHooked = true
 	end
 
-	if not core.reload and db.ClickCancel.enabled then
-		if not self:IsHooked(_G['ElvUF_PlayerBuffs'], "PostCreateIcon") then self:SecureHook(_G['ElvUF_PlayerBuffs'], "PostCreateIcon", RMBCancelBuff) end
-	else
-		if self:IsHooked(_G['ElvUF_PlayerBuffs'], "PostCreateIcon") then self:Unhook(_G['ElvUF_PlayerBuffs'], "PostCreateIcon") end
-	end
+	if self.clickCancel then
+		if not self:IsHooked(buffs, "PostCreateIcon") then self:SecureHook(buffs, "PostCreateIcon", RMBCancelBuff) end
 
-	for i = 1, _G['ElvUF_PlayerBuffs']:GetNumChildren() do
-		local child = select(i, _G['ElvUF_PlayerBuffs']:GetChildren())
-		_G['ElvUF_PlayerBuffs']:PostCreateIcon(child)
+		for _, child in ipairs({buffs:GetChildren()}) do
+			RMBCancelBuff(buffs, child)
+		end
+	elseif self:IsHooked(buffs, "PostCreateIcon") then
+		self:Unhook(buffs, "PostCreateIcon")
 	end
 end
 
@@ -1159,10 +1166,11 @@ function mod:UpdatePostUpdateAura(database, enable)
 				local isUnit = unit and caster and UnitIsUnit(unit, caster)
 				local db_type = grandParent.db[parent.type]
 				local noDuration = (not duration or duration == 0)
+				local minDuration, maxDuration = db_type.minDuration or 0, db_type.maxDuration or 0
 				local allowDuration = noDuration
 										or (duration and (duration > 0)
-											and (db_type.maxDuration == 0 or duration <= db_type.maxDuration)
-											and (db_type.minDuration == 0 or duration >= db_type.minDuration))
+											and (maxDuration == 0 or duration <= maxDuration)
+											and (minDuration == 0 or duration >= minDuration))
 				local canDispell = (parent.type == "buffs" and button.isStealable) or (parent.type == "debuffs" and debuffType and E:IsDispellableByMe(debuffType))
 				for _, data in ipairs(filterList[unitType][isDebuff or false]) do
 					if UF:CheckFilter(name, caster, spellID, not attackable, isPlayer, isUnit, allowDuration, noDuration, canDispell, data.filterName) then
